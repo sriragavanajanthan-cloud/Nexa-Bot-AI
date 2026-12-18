@@ -34,115 +34,81 @@
     </div>
 
     <script>
-        (function() {
-            const SUPABASE_URL = 'https://qxgkityhhwgwohehetek.supabase.co';
-            const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF4Z2tpdHloaHdnd29oZWhldGVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDQ4ODg2ODMsImV4cCI6MjA2MDQ2NDY4M30.1sJiBjO_TySmCfuBw5H5kbbVUe4dsLzTI0I1kRXYkaY';
-            
-            let supabaseClient = null;
-            const logDiv = document.getElementById('log');
-            const statusDiv = document.getElementById('status');
-            
-            function log(msg, type = 'info') {
-                const timestamp = new Date().toLocaleTimeString();
-                console.log(`[${timestamp}] ${msg}`);
-                const colorClass = type === 'error' ? 'error' : (type === 'success' ? 'success' : 'info');
-                logDiv.innerHTML += `<div class="${colorClass}">[${timestamp}] ${msg}</div>`;
-                logDiv.scrollTop = logDiv.scrollHeight;
-            }
-            
-            function updateStatus(text, isError = false) {
-                statusDiv.innerHTML = `<span class="${isError ? 'error' : 'success'}">${text}</span>`;
-            }
-            
-            async function initSupabase() {
-                try {
-                    log('Creating Supabase client...');
-                    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-                    log('✅ Supabase client ready');
-                    await checkSession();
-                } catch (err) {
-                    log(`❌ Failed: ${err.message}`, 'error');
-                    updateStatus('Init failed', true);
+        const SUPABASE_URL = 'https://qxgkityhhwgwohehetek.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF4Z2tpdHloaHdnd29oZWhldGVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDQ4ODg2ODMsImV4cCI6MjA2MDQ2NDY4M30.1sJiBjO_TySmCfuBw5H5kbbVUe4dsLzTI0I1kRXYkaY';
+        
+        let supabase;
+        const logDiv = document.getElementById('log');
+        const statusDiv = document.getElementById('status');
+        
+        function log(msg, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const color = type === 'error' ? 'error' : (type === 'success' ? 'success' : 'info');
+            console.log(`[${timestamp}] ${msg}`);
+            logDiv.innerHTML += `<div class="${color}">[${timestamp}] ${msg}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function updateStatus(text, isError = false) {
+            statusDiv.innerHTML = `<span class="${isError ? 'error' : 'success'}">${text}</span>`;
+        }
+        
+        async function init() {
+            log('Creating Supabase client...');
+            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+            log('✅ Client ready');
+            await checkSession();
+        }
+        
+        async function checkSession() {
+            if (!supabase) return;
+            log('Checking session...');
+            try {
+                const { data: { session }, error } = await supabase.auth.getSession();
+                if (error) throw error;
+                if (session) {
+                    log(`✅ Logged in as: ${session.user.email}`, 'success');
+                    updateStatus(`Logged in as: ${session.user.email}`);
+                } else {
+                    log('❌ Not logged in', 'error');
+                    updateStatus('Not logged in');
                 }
+            } catch (err) {
+                log(`Error: ${err.message}`, 'error');
             }
-            
-            async function checkSession() {
-                if (!supabaseClient) {
-                    log('Client not ready', 'error');
-                    return;
-                }
-                
-                log('Checking session...');
-                try {
-                    const { data: { session }, error } = await supabaseClient.auth.getSession();
-                    
-                    if (error) {
-                        log(`Error: ${error.message}`, 'error');
-                        updateStatus(`Error: ${error.message}`, true);
-                        return;
-                    }
-                    
-                    if (session) {
-                        log(`✅ Logged in as: ${session.user.email}`, 'success');
-                        updateStatus(`Logged in as: ${session.user.email}`);
-                        log('Redirecting to /chat...');
-                        setTimeout(() => { window.location.href = '/chat'; }, 1500);
-                    } else {
-                        log('❌ Not logged in', 'error');
-                        updateStatus('Not logged in');
-                    }
-                } catch (err) {
-                    log(`Exception: ${err.message}`, 'error');
-                }
+        }
+        
+        async function doOAuth(provider) {
+            if (!supabase) return;
+            log(`Starting ${provider} OAuth...`);
+            try {
+                const { error } = await supabase.auth.signInWithOAuth({
+                    provider: provider,
+                    options: { redirectTo: window.location.origin + '/oauth-debug.html' }
+                });
+                if (error) throw error;
+                log(`✅ Redirecting to ${provider}...`, 'success');
+            } catch (err) {
+                log(`❌ Error: ${err.message}`, 'error');
             }
-            
-            async function testOAuth(provider) {
-                if (!supabaseClient) {
-                    log('Client not ready', 'error');
-                    return;
-                }
-                
-                log(`Starting ${provider} login...`);
-                updateStatus(`Logging in with ${provider}...`);
-                
-                try {
-                    const { error } = await supabaseClient.auth.signInWithOAuth({
-                        provider: provider,
-                        options: { 
-                            redirectTo: window.location.origin + '/oauth-debug.html'
-                        }
-                    });
-                    
-                    if (error) {
-                        log(`❌ ${provider} error: ${error.message}`, 'error');
-                        updateStatus(`Failed: ${error.message}`, true);
-                    } else {
-                        log(`✅ Redirecting to ${provider}...`, 'success');
-                    }
-                } catch (err) {
-                    log(`❌ Exception: ${err.message}`, 'error');
-                }
-            }
-            
-            async function clearSession() {
-                if (!supabaseClient) return;
-                log('Clearing session...');
-                await supabaseClient.auth.signOut();
-                localStorage.clear();
-                sessionStorage.clear();
-                log('✅ Cleared. Reloading...', 'success');
-                setTimeout(() => { window.location.reload(); }, 1000);
-            }
-            
-            // Setup buttons
-            document.getElementById('githubBtn').onclick = () => testOAuth('github');
-            document.getElementById('googleBtn').onclick = () => testOAuth('google');
-            document.getElementById('clearBtn').onclick = clearSession;
-            document.getElementById('checkBtn').onclick = checkSession;
-            
-            // Start
-            initSupabase();
-        })();
+        }
+        
+        async function clearSession() {
+            if (!supabase) return;
+            log('Clearing session...');
+            await supabase.auth.signOut();
+            localStorage.clear();
+            sessionStorage.clear();
+            log('✅ Cleared. Reloading...', 'success');
+            setTimeout(() => location.reload(), 1000);
+        }
+        
+        document.getElementById('githubBtn').onclick = () => doOAuth('github');
+        document.getElementById('googleBtn').onclick = () => doOAuth('google');
+        document.getElementById('clearBtn').onclick = clearSession;
+        document.getElementById('checkBtn').onclick = checkSession;
+        
+        init();
     </script>
 </body>
 </html>
